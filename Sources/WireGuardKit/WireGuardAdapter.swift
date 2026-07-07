@@ -285,6 +285,28 @@ public class WireGuardAdapter {
         }
     }
 
+    /// Apply a delta UAPI `set` string to the running backend, mutating
+    /// peers in place. Unlike `update(tunnelConfiguration:)` this does not
+    /// contain `replace_peers`, does not touch network settings, and never
+    /// sets `reasserting` — existing peer sessions are preserved.
+    ///
+    /// The caller is responsible for keeping the delta consistent with the
+    /// network settings already applied (e.g. moving an allowed IP between
+    /// peers, or rewriting an endpoint, neither of which changes routes).
+    ///
+    /// On failure, `.startWireGuardBackend` carries wireguard-go's IPC
+    /// error code.
+    public func applyUapiConfiguration(_ uapi: String, completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
+        workQueue.async {
+            guard case .started(let handle, _) = self.state else {
+                completionHandler(.invalidState)
+                return
+            }
+            let ret = wgSetConfig(handle, uapi)
+            completionHandler(ret == 0 ? nil : .startWireGuardBackend(Int32(ret)))
+        }
+    }
+
     // MARK: - Private methods
 
     /// Setup WireGuard log handler.
